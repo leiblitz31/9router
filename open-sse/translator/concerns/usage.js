@@ -42,7 +42,15 @@ const USAGE_EXTRACTORS = {
     return { promptTokens: input, completionTokens: output, totalTokens: input + output };
   },
   ollama(raw) {
-    const input = n(raw.prompt_eval_count), output = n(raw.eval_count);
+    // Ollama native NDJSON / non-streaming response fields (raw from provider)
+    let input = n(raw.prompt_eval_count), output = n(raw.eval_count);
+    // Fallback: Ollama non-streaming responses translated via ollama-to-openai produce
+    // a `usage` object with OpenAI-shape fields. If native fields are absent, read from
+    // the translated usage block so token tracking works for stream:false callers.
+    if (input === 0 && output === 0 && raw.usage && typeof raw.usage === "object") {
+      input = n(raw.usage.prompt_tokens);
+      output = n(raw.usage.completion_tokens);
+    }
     return { promptTokens: input, completionTokens: output, totalTokens: input + output };
   },
   commandcode(raw) {
